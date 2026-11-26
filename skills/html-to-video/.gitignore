@@ -1,0 +1,41 @@
+# 依赖（package-lock.json 要入库，CI 用它保证可复现）
+node_modules/
+
+# 渲染中间产物与输出，不入库
+.seek-tmp-*/
+*.stills/
+*.storyboard/
+qa/
+out/
+review/
+*.mp4
+*.mov
+palette.png
+
+# 例外：docs/ 里的示例成片要进仓库（README 内联动图 + 1080p 原片）
+!docs/demo-*.mp4
+# 出片用的 BGM 素材（体积大，发布时单独传）
+docs/promo/*.wav
+
+# 发布用凭证与本地配置，绝不入库
+_gh_token.txt
+_gh_*
+_wb-*
+oss-release.json
+RELEASE.md
+
+# 历次发布正文的本地归档（正式正文在 GitHub Releases 上；这里只为防覆盖丢失）
+releases/
+
+# 本地一次性脚本与日志（排查/比对用，不属于项目）
+_*.log
+_commitmsg.txt
+scripts/_*
+_demo/
+test/fixtures/qa/
+
+# 性能基线产物（各机器数字不同，不入库）
+bench/
+
+# 派生输出（--poster 抽的封面）
+*.poster.jpg

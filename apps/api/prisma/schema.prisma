@@ -1,0 +1,661 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  SUPER_ADMIN
+  OPS_ADMIN
+  AUDITOR
+}
+
+enum PlanStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum BillingPeriod {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PENDING_MANUAL_REVIEW
+  PAID
+  EXPIRED
+  CANCELLED
+  REFUNDED
+  RECONCILE_ERROR
+}
+
+enum PaymentProvider {
+  ALIPAY
+  WECHAT_PAY
+  OFFLINE_TRANSFER
+}
+
+enum CreditBatchType {
+  SUBSCRIPTION_MONTHLY
+  CREDIT_PACK
+  MANUAL_ADJUSTMENT
+}
+
+enum LedgerEntryType {
+  GRANT
+  RESERVE
+  SETTLE
+  RELEASE
+  EXPIRE
+  REVERSE
+  MANUAL_ADJUST
+}
+
+enum ProjectStage {
+  DRAFT
+  IMPORTING
+  CONTENT_PENDING
+  AUDIO_PENDING
+  STORYBOARD_PENDING
+  READY_TO_RENDER
+  RENDERING
+  QC_PENDING
+  COMPLETED
+  PARTIAL_FAILED
+}
+
+enum ScriptMode {
+  ORIGINAL
+  AI_ADAPTED
+}
+
+enum AspectRatio {
+  RATIO_9_16
+  RATIO_16_9
+}
+
+enum TaskType {
+  ARTICLE_IMPORT
+  ARTICLE_ANALYZE
+  SCRIPT_GENERATE
+  TTS_PREVIEW
+  TTS_FULL
+  STORYBOARD_PLAN
+  SKILL_RUN
+  BROLL_PROCESS
+  VIDEO_GENERATE
+  RENDER
+  MAINTENANCE
+}
+
+enum TaskStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL_SUCCESS
+  FAILED
+  CANCELLED
+  UNKNOWN_PROVIDER_STATE
+}
+
+enum AssetStatus {
+  PROCESSING
+  READY
+  RESTRICTED
+  DELETING
+  DELETED
+  FAILED
+}
+
+enum ShotSource {
+  SKILL
+  BROLL
+  VIDEO_MODEL
+}
+
+enum ProviderKind {
+  TEXT
+  TTS
+  VIDEO
+}
+
+enum ConfigStatus {
+  ENABLED
+  DISABLED
+  TESTING
+}
+
+enum SkillStatus {
+  DRAFT
+  TESTING
+  PUBLISHED
+  RETIRED
+}
+
+enum DeletionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  status       String    @default("ACTIVE")
+  displayName  String?
+  lastLoginAt  DateTime?
+  suspendedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  workspace    Workspace?
+  sessions     Session[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs    AuditLog[]
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  ownerId   String   @unique
+  owner     User     @relation(fields: [ownerId], references: [id])
+  name      String
+  createdAt DateTime @default(now())
+
+  projects       Project[]
+  assets         Asset[]
+  subscriptions  Subscription[]
+  creditBatches  CreditBatch[]
+  ledgerEntries  CreditLedgerEntry[]
+  orders         Order[]
+  articleSources ArticleSource[]
+  deletionTasks  DataDeletionTask[]
+}
+
+model Plan {
+  id        String     @id @default(cuid())
+  code      String
+  version   Int
+  name      String
+  status    PlanStatus @default(DRAFT)
+  publishedAt DateTime?
+  createdAt DateTime   @default(now())
+
+  tiers      PlanCreditTier[]
+  orders     Order[]
+  subscriptions Subscription[]
+
+  @@unique([code, version])
+}
+
+model PlanCreditTier {
+  id              String   @id @default(cuid())
+  planId          String
+  plan            Plan     @relation(fields: [planId], references: [id])
+  code            String
+  monthlyCredits  Int
+  isDefault       Boolean  @default(false)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  prices          PlanPrice[]
+  orders          Order[]
+  subscriptions   Subscription[]
+
+  @@unique([planId, code])
+}
+
+model PlanPrice {
+  id         String        @id @default(cuid())
+  tierId     String
+  tier       PlanCreditTier @relation(fields: [tierId], references: [id])
+  period     BillingPeriod
+  amountCny  Int
+  createdAt  DateTime      @default(now())
+
+  @@unique([tierId, period])
+}
+
+model CreditPack {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  credits   Int
+  priceCny  Int
+  status    ConfigStatus @default(ENABLED)
+  createdAt DateTime @default(now())
+
+  orders    Order[]
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace          @relation(fields: [workspaceId], references: [id])
+  planVersionId    String
+  plan             Plan               @relation(fields: [planVersionId], references: [id])
+  creditTierVersionId String
+  creditTier       PlanCreditTier     @relation(fields: [creditTierVersionId], references: [id])
+  period           BillingPeriod
+  monthlyCredits   Int
+  status           SubscriptionStatus @default(PENDING)
+  startedAt        DateTime
+  expiresAt        DateTime
+  nextGrantAt      DateTime?
+  version          Int                @default(1)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  orders           Order[]
+  creditBatches    CreditBatch[]
+  grants           SubscriptionGrant[]
+
+  @@index([workspaceId, status])
+}
+
+model SubscriptionGrant {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  monthIndex     Int
+  credits        Int
+  batchId        String
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+
+  @@unique([subscriptionId, monthIndex])
+}
+
+model Order {
+  id                  String          @id @default(cuid())
+  orderNo             String          @unique
+  workspaceId         String
+  workspace           Workspace       @relation(fields: [workspaceId], references: [id])
+  kind                String
+  planVersionId       String?
+  plan                Plan?           @relation(fields: [planVersionId], references: [id])
+  tierVersionId       String?
+  tier                PlanCreditTier? @relation(fields: [tierVersionId], references: [id])
+  creditPackId        String?
+  creditPack          CreditPack?     @relation(fields: [creditPackId], references: [id])
+  period              BillingPeriod?
+  amountCny           Int
+  currency            String          @default("CNY")
+  provider            PaymentProvider
+  status              OrderStatus     @default(PENDING_PAYMENT)
+  providerTransactionId String?       @unique
+  subscriptionId      String?
+  subscription        Subscription?   @relation(fields: [subscriptionId], references: [id])
+  priceSnapshot       Json
+  transferNote        String?
+  transferReceiptKey  String?
+  reviewNote          String?
+  reviewedBy          String?
+  reviewedAt          DateTime?
+  refundReason        String?
+  refundedAt          DateTime?
+  expiresAt           DateTime
+  paidAt              DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  ledgerEntries       CreditLedgerEntry[]
+
+  @@index([workspaceId, status])
+}
+
+model CreditBatch {
+  id             String         @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace      @relation(fields: [workspaceId], references: [id])
+  subscriptionId String?
+  subscription   Subscription?  @relation(fields: [subscriptionId], references: [id])
+  type           CreditBatchType
+  totalCredits   Int
+  remainingCredits Int
+  expiresAt      DateTime
+  monthKey       String?
+  sourceOrderId  String?
+  grantKey       String?  @unique
+  createdAt      DateTime       @default(now())
+
+  ledgerEntries  CreditLedgerEntry[]
+
+  @@index([workspaceId, expiresAt])
+}
+
+model CreditLedgerEntry {
+  id          String          @id @default(cuid())
+  workspaceId String
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id])
+  batchId     String?
+  batch       CreditBatch?    @relation(fields: [batchId], references: [id])
+  type        LedgerEntryType
+  amount      Int
+  balanceAfter Int
+  taskId      String?
+  task        GenerationTask? @relation(fields: [taskId], references: [id])
+  orderId     String?
+  order       Order?          @relation(fields: [orderId], references: [id])
+  reference   String?
+  reason      String?
+  createdAt   DateTime        @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([taskId])
+}
+
+model ArticleSource {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  sourceType  String
+  url         String?
+  title       String
+  author      String?
+  publishedAt DateTime?
+  contentText String
+  metadata    Json?
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+
+  projects    Project[]
+
+  @@index([workspaceId])
+}
+
+model Project {
+  id              String       @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace    @relation(fields: [workspaceId], references: [id])
+  title           String
+  articleSourceId String?
+  articleSource   ArticleSource? @relation(fields: [articleSourceId], references: [id])
+  scriptMode      ScriptMode   @default(ORIGINAL)
+  aspectRatio     AspectRatio  @default(RATIO_9_16)
+  language        String       @default("zh-CN")
+  stage           ProjectStage @default(DRAFT)
+  currentScriptId String?
+  currentAudioId  String?
+  /// 项目锁定的模型编码；亲和性开启时整个项目沿用同一模型
+  textModelCode   String?
+  ttsModelCode    String?
+  deletedAt       DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  scripts         ScriptDraft[]
+  audios          AudioTrack[]
+  shots           Shot[]
+  tasks           GenerationTask[]
+  deletionTasks   DataDeletionTask[]
+
+  @@index([workspaceId, stage])
+}
+
+model ScriptDraft {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id])
+  mode         ScriptMode
+  version      Int
+  content      Json
+  estimatedDurationSec Int
+  createdAt    DateTime   @default(now())
+
+  @@unique([projectId, version])
+}
+
+model AudioTrack {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  version     Int
+  objectKey   String
+  durationMs  Int
+  timeline    Json
+  status      String   @default("READY")
+  createdAt   DateTime @default(now())
+
+  @@unique([projectId, version])
+}
+
+model Shot {
+  id              String   @id @default(cuid())
+  projectId       String
+  project         Project  @relation(fields: [projectId], references: [id])
+  ordinal         Int
+  scriptText      String
+  startMs         Int
+  endMs           Int
+  targetDurationMs Int
+  sourceReference String?
+  spec            Json
+  confirmed       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  candidates      ShotCandidate[]
+  tasks           GenerationTask[]
+
+  @@unique([projectId, ordinal])
+}
+
+model ShotCandidate {
+  id              String     @id @default(cuid())
+  shotId          String
+  shot            Shot       @relation(fields: [shotId], references: [id])
+  source          ShotSource
+  providerConfigId String?
+  skillVersionId  String?
+  assetId         String?
+  asset           Asset?     @relation(fields: [assetId], references: [id])
+  prompt          Json?
+  inPointMs       Int?
+  outPointMs      Int?
+  playbackRate    Float?
+  previewObjectKey String?
+  status          String     @default("PROPOSED")
+  costCny         Int?
+  createdAt       DateTime   @default(now())
+
+  @@index([shotId, status])
+}
+
+model Asset {
+  id              String     @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace  @relation(fields: [workspaceId], references: [id])
+  objectKey       String     @unique
+  name            String     @default("")
+  tags            Json?
+  sha256          String?
+  mimeType        String
+  sizeBytes       Int
+  mediaMeta       Json?
+  licenseInfo     String?
+  uploaderNote    String?
+  status          AssetStatus @default(PROCESSING)
+  licenseDeclared Boolean    @default(false)
+  sourceUrl       String?
+  sourceArticleId String?
+  deletedAt       DateTime?
+  createdAt       DateTime   @default(now())
+
+  candidates      ShotCandidate[]
+
+  @@index([workspaceId, status])
+}
+
+model GenerationTask {
+  id              String     @id @default(cuid())
+  workspaceId     String
+  projectId       String?
+  project         Project?   @relation(fields: [projectId], references: [id])
+  shotId          String?
+  shot            Shot?      @relation(fields: [shotId], references: [id])
+  type            TaskType
+  status          TaskStatus @default(QUEUED)
+  idempotencyKey  String     @unique
+  inputSnapshot   Json
+  configVersion   String?
+  providerTaskId  String?
+  costCny         Int?
+  creditsReserved Int        @default(0)
+  creditsSettled  Int        @default(0)
+  retryCount      Int        @default(0)
+  errorCode       String?
+  errorMessage    String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  ledgerEntries   CreditLedgerEntry[]
+
+  @@index([workspaceId, status])
+}
+
+model OutboxEvent {
+  id          String   @id @default(cuid())
+  aggregateType String
+  aggregateId String
+  eventType   String
+  payload     Json
+  status      String   @default("PENDING")
+  attempts    Int      @default(0)
+  lastError   String?
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+model ProviderConfig {
+  id           String       @id @default(cuid())
+  kind         ProviderKind
+  code         String
+  version      Int
+  name         String
+  modelId      String
+  capabilities Json?
+  costConfig   Json?
+  /** 同类型模型的调用权重，越大被选中概率越高 */
+  weight       Int          @default(1)
+  status       ConfigStatus @default(TESTING)
+  secretRef    String?
+  testedAt     DateTime?
+  createdAt    DateTime     @default(now())
+
+  @@unique([kind, code, version])
+}
+
+model SkillVersion {
+  id          String     @id @default(cuid())
+  code        String
+  version     Int
+  name        String
+  manifest    Json
+  demoObjectKey String?
+  license     String?
+  status      SkillStatus @default(DRAFT)
+  testedAt    DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@unique([code, version])
+}
+
+model ConfigSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  category  String
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  summary     String?
+  content     String
+  coverKey    String?
+  coverAlt    String?
+  author      String?
+  tags        Json?
+  seo         Json?
+  status      String   @default("DRAFT")
+  publishedAt DateTime?
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  actorRole  String?
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([targetType, targetId])
+}
+
+model DataDeletionTask {
+  id          String         @id @default(cuid())
+  workspaceId String
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id])
+  projectId   String?
+  project     Project?       @relation(fields: [projectId], references: [id])
+  targetType  String
+  targetId    String
+  status      DeletionStatus @default(PENDING)
+  scheduledAt DateTime
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([status, scheduledAt])
+}

@@ -1,0 +1,32 @@
+node_modules/
+dist/
+.next/
+.next_bak_*/
+.next_bad_*/
+.next_dev*/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+.DS_Store
+prisma/*.db
+.tools/
+
+# Skill 沙箱运行产物与依赖（skill 包本身保留，node_modules/成片忽略）
+skills/*/node_modules/
+skills/*/out/
+skills/*/.git/
+skills/**/.seek-tmp-*/
+output/
+
+# 本地工作台数据与历史构建备份，不属于源码
+.workbuddy/
+.next-old-*/
+.next.bak.*/
+.next_bak_*/
+.next_bad_*/
+.next_dev*/
+
+# 一次性探针脚本产生的临时目录
+apps/api/cmwsojej90001v9acwsbs1a5f/

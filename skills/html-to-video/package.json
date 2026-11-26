@@ -1,0 +1,82 @@
+{
+  "name": "html-to-video",
+  "version": "2.1.0",
+  "description": "16 templates + 14 visual styles + 2.5D space + solids/lighting shading + camera language + beat-synced cuts + procedural foley + QC + loudness master.",
+  "keywords": [
+    "html-to-video",
+    "html-to-mp4",
+    "multi-scene",
+    "kinetic-typography",
+    "video-rendering",
+    "video",
+    "canvas",
+    "animation",
+    "ffmpeg",
+    "playwright",
+    "deterministic",
+    "beat-sync",
+    "storyboard",
+    "agent-skill",
+    "3d",
+    "software-renderer",
+    "shading",
+    "procedural-audio",
+    "foley",
+    "camera-language"
+  ],
+  "license": "MIT",
+  "author": "wx4766",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wx4766/html-to-video.git"
+  },
+  "homepage": "https://github.com/wx4766/html-to-video#readme",
+  "bugs": {
+    "url": "https://github.com/wx4766/html-to-video/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "test:smoke": "node --test test/render-smoke.test.mjs",
+    "render": "node scripts/render-video-seek.js",
+    "storyboard": "node scripts/storyboard.js",
+    "qa": "node scripts/qa.js",
+    "bench": "node scripts/bench.js",
+    "beats": "node scripts/beats.js",
+    "qc": "node scripts/qc.js",
+    "master": "node scripts/audio-master.js",
+    "check": "node scripts/script-check.js",
+    "doctor": "node scripts/doctor.js",
+    "preview": "node scripts/preview.js",
+    "foley": "node scripts/foley.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.58.0"
+  },
+  "bin": {
+    "h2v": "bin/h2v.js",
+    "html-to-video": "bin/h2v.js"
+  },
+  "files": [
+    "bin/",
+    "assets/lib/",
+    "assets/templates/*.html",
+    "assets/templates/*.js",
+    "assets/examples/",
+    "assets/*.html",
+    "assets/*.sh",
+    "assets/*.cjs",
+    "assets/*.md",
+    "scripts/",
+    "SKILL.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "references/",
+    "THIRD-PARTY.md"
+  ],
+  "main": "index.js"
+}

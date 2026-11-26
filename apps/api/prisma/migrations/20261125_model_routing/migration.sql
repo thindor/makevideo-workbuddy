@@ -1,0 +1,4 @@
+-- 模型权重与项目模型亲和性
+ALTER TABLE "Project" ADD COLUMN IF NOT EXISTS "textModelCode" TEXT;
+ALTER TABLE "Project" ADD COLUMN IF NOT EXISTS "ttsModelCode" TEXT;
+ALTER TABLE "ProviderConfig" ADD COLUMN IF NOT EXISTS "weight" INTEGER NOT NULL DEFAULT 1;
